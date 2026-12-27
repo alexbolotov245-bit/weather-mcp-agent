@@ -1,0 +1,93 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Чат погоды</title>
+<style>body{font:16px system-ui;background:#eef3fa;color:#17283d;max-width:850px;margin:40px auto;padding:16px}article,details{background:white;padding:16px;border-radius:12px;margin:12px 0}input{width:70%;padding:12px}button{padding:12px;background:#2459a6;color:white;border:0;border-radius:8px}pre{white-space:pre-wrap;overflow-wrap:anywhere} .user{background:#dce9ff}</style>
+<h1>Чат погоды</h1><p>Актуальные данные Open-Meteo через MCP</p><section id="chat"></section>
+<form id="form"><input id="question" placeholder="Какая сейчас погода в Екатеринбурге?" required><button>Отправить</button></form>
+<h2>Журнал инструментов</h2><section id="logs"></section>
+<section aria-labelledby="chain-title">
+<h2 id="chain-title">Как выполняется последний запрос</h2>
+<p>Стрелки показывают передачу данных между участниками.</p>
+<div id="live" aria-live="polite"></div>
+<div id="chain" aria-live="polite">Отправьте вопрос, чтобы увидеть цепочку.</div>
+</section>
+<style>
+#chain ol{list-style:none;padding:0;max-width:700px}
+#chain li{position:relative;background:white;border:1px solid #b8cbe3;border-radius:10px;padding:12px 16px;margin:0 0 24px}
+#chain li:not(:last-child)::after{content:"↓";position:absolute;bottom:-24px;left:22px;color:#2459a6;font-size:20px}
+#chain li.external{border-style:dashed;background:#fff8e5}
+#chain li.failed{border-color:#b93636;background:#fff0f0}
+#chain strong{display:block;margin-bottom:4px}
+#chain small{display:block;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:6px}
+#live .participants{display:flex;flex-wrap:wrap;gap:8px}
+#live .participant{padding:8px;border:1px solid #b8cbe3;border-radius:8px;background:white}
+#live .active{background:#d4f6e4;border-color:#16834a;color:#12552f}
+#live .direction{color:#2459a6;font-weight:bold}
+#live .expected{color:#775500;background:#fff8e5;padding:8px;border:1px dashed #ad8a39;border-radius:8px}
+</style>
+<script>
+const messages=[]; const chat=document.querySelector('#chat'), logs=document.querySelector('#logs');
+function liveView(events,running){
+ const root=document.querySelector('#live');root.replaceChildren();
+ const participants=document.createElement('div');participants.className='participants';root.append(participants);
+ const last=events.at(-1);
+ for(const name of ['Пользователь','Gateway','Агент','Weather Adapter','MCP','Open-Meteo']){
+  const el=document.createElement('span');el.className='participant'+(running && last?.target===name?' active':'');
+  el.textContent=name;participants.append(el);
+ }
+ const expected=document.createElement('p');expected.className='expected';
+ expected.textContent='Open-Meteo за удалённым MCP — ожидаемый внутренний шаг. Приложение не наблюдает его напрямую.';root.append(expected);
+ const title=document.createElement('p');title.className='direction';
+ title.textContent=running?'Запрос выполняется':'Запрос завершён';root.append(title);
+ for(const event of events){
+  const row=document.createElement('p');row.className='direction';
+  row.textContent=event.source+' → '+event.target+' · '+event.detail;root.append(row);
+ }
+}
+function watchTrace(id){
+ let stopped=false,timer;
+ async function poll(){
+  try{
+   const r=await fetch('/v1/trace/'+id,{cache:'no-store'});const d=await r.json();
+   if(!stopped)liveView(d.events||[],true);
+  }catch{}
+  if(!stopped)timer=setTimeout(poll,500);
+ }
+ liveView([],true);poll();
+ return async function(){
+  stopped=true;clearTimeout(timer);
+  try{const r=await fetch('/v1/trace/'+id,{cache:'no-store'});liveView((await r.json()).events||[],false)}
+  catch{liveView([],false)}
+ };
+}
+function showChain(question, data, transportError=false){
+ const root=document.querySelector('#chain'); root.replaceChildren();
+ const list=document.createElement('ol'); root.append(list);
+ const entries=Array.isArray(data.logs)?data.logs:[];
+ const geo=entries.find(x=>x.tool==='geocode_location');
+ const weather=entries.find(x=>x.tool==='get_weather_forecast');
+ const failed=transportError || entries.some(x=>x.error) || !weather?.result;
+ function step(title,description,detail='',cls=''){
+  const li=document.createElement('li');li.className=cls;
+  const h=document.createElement('strong');h.textContent=title;li.append(h);
+  const p=document.createElement('span');p.textContent=description;li.append(p);
+  if(detail){const sm=document.createElement('small');sm.textContent=detail;li.append(sm)}
+  list.append(li);
+ }
+ step('1. Пользователь → Gateway','Браузер отправляет вопрос и историю в HTTP API.',question);
+ if(transportError){step('Gateway / сеть','Ответ HTTP не получен. Дальнейшие шаги неизвестны.','','failed');return}
+ step('2. Gateway → AI-агент','Gateway передаёт историю агенту для определения города и выбора инструментов.');
+ if(entries.length){
+  step('3. AI-агент → Weather Adapter','Агент запрашивает список инструментов и передаёт город и выбранный план адаптеру.',entries[0].city||'');
+  if(geo) step('4. Weather Adapter → удалённый MCP','Запрос геокодирования для получения координат.',JSON.stringify(geo.arguments||geo.error||{}),geo.error?'failed':'');
+  if(weather) step('5. Weather Adapter → удалённый MCP','Запрос текущей погоды по координатам.',JSON.stringify(weather.arguments||weather.error||{}),weather.error?'failed':'');
+  if(geo || weather) step('Удалённый MCP ⇢ Open-Meteo','По назначению MCP получает данные Open-Meteo. Внутренний сетевой вызов здесь не наблюдается и отдельно не подтверждён.','','external');
+  step('6. MCP → Weather Adapter → AI-агент','Адаптер возвращает результаты или ошибки вызовов.',failed?'Успешный результат погоды не подтверждён.':'Получен результат get_weather_forecast.',failed?'failed':'');
+ }else{
+  step('Вызов MCP не подтверждён','В журнале нет вызовов инструментов. Агент мог запросить уточнение или завершиться с ошибкой.');
+ }
+ step('7. AI-агент → Gateway → пользователь','Gateway возвращает ответ агента браузеру.',data.answer||'',failed && entries.length?'failed':'');
+}
+function bubble(s,cls){let a=document.createElement('article');a.className=cls;a.textContent=s;chat.append(a)}
+document.querySelector('#form').onsubmit=async e=>{e.preventDefault();let q=document.querySelector('#question'),s=q.value.trim();if(!s)return;let btn=e.target.querySelector('button');btn.disabled=true;q.value='';messages.push({role:'user',content:s});bubble(s,'user');
+const trace_id=crypto.randomUUID();const stopTrace=watchTrace(trace_id);
+try{let r=await fetch('/v1/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages,trace_id})});let d=await r.json();if(!r.ok)throw Error();bubble(d.answer,'assistant');messages.push({role:'assistant',content:d.answer});showChain(s,d);for(let l of d.logs){let p=document.createElement('pre');p.textContent=JSON.stringify(l,null,2);logs.prepend(p)}}catch{showChain(s,{},true);bubble('Ошибка подключения к сервису.','assistant');messages.push({role:'assistant',content:'Ошибка подключения к сервису.'})}finally{await stopTrace();btn.disabled=false;q.focus()}};
+</script></html>

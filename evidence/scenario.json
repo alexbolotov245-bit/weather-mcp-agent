@@ -1,0 +1,132 @@
+[
+  {
+    "question": "Какая сейчас погода в Екатеринбурге?",
+    "answer": "Екатеринбург: -5.1 °C, пасмурно, ветер 3.91 м/с.",
+    "logs": [
+      {
+        "tool": "geocode_location",
+        "city": "Екатеринбург",
+        "arguments": {
+          "name": "Yekaterinburg",
+          "count": 1
+        },
+        "result": {
+          "results": [
+            {
+              "id": 1486209,
+              "name": "Yekaterinburg",
+              "latitude": 56.85733,
+              "longitude": 60.61529,
+              "elevation": 278.0,
+              "feature_code": "PPLA",
+              "country_code": "RU",
+              "country": "Russia",
+              "country_id": 2017370,
+              "timezone": "Asia/Yekaterinburg",
+              "population": 1495066,
+              "postcodes": null,
+              "admin1": "Sverdlovsk Oblast",
+              "admin2": null,
+              "admin3": null,
+              "admin4": null
+            }
+          ],
+          "generationtime_ms": 0.082397
+        }
+      },
+      {
+        "tool": "get_weather_forecast",
+        "city": "Екатеринбург",
+        "arguments": {
+          "latitude": 56.85733,
+          "longitude": 60.61529,
+          "current_weather": true,
+          "forecast_days": 1,
+          "wind_speed_unit": "ms",
+          "timezone": "auto"
+        },
+        "result": {
+          "latitude": 56.856808,
+          "longitude": 60.56482,
+          "elevation": 266.0,
+          "timezone": "Asia/Yekaterinburg",
+          "timezone_abbreviation": "GMT+5",
+          "current_weather": {
+            "temperature": -5.1,
+            "windspeed": 3.91,
+            "winddirection": 266.0,
+            "weathercode": 3,
+            "time": "2026-12-27T17:30"
+          },
+          "hourly": null,
+          "daily": null
+        }
+      }
+    ]
+  },
+  {
+    "question": "А в Казани?",
+    "answer": "Казань: -2.6 °C, пасмурно, ветер 1.71 м/с.",
+    "logs": [
+      {
+        "tool": "geocode_location",
+        "city": "Казань",
+        "arguments": {
+          "name": "Kazan",
+          "count": 1
+        },
+        "result": {
+          "results": [
+            {
+              "id": 551487,
+              "name": "Kazan’",
+              "latitude": 55.78874,
+              "longitude": 49.12214,
+              "elevation": 61.0,
+              "feature_code": "PPLA",
+              "country_code": "RU",
+              "country": "Russia",
+              "country_id": 2017370,
+              "timezone": "Europe/Moscow",
+              "population": 1243500,
+              "postcodes": null,
+              "admin1": "Tatarstan Republic",
+              "admin2": "Gorodskoy Okrug Kazan’",
+              "admin3": null,
+              "admin4": null
+            }
+          ],
+          "generationtime_ms": 0.09473
+        }
+      },
+      {
+        "tool": "get_weather_forecast",
+        "city": "Казань",
+        "arguments": {
+          "latitude": 55.78874,
+          "longitude": 49.12214,
+          "current_weather": true,
+          "forecast_days": 1,
+          "wind_speed_unit": "ms",
+          "timezone": "auto"
+        },
+        "result": {
+          "latitude": 55.79072,
+          "longitude": 49.10105,
+          "elevation": 70.0,
+          "timezone": "Europe/Moscow",
+          "timezone_abbreviation": "GMT+3",
+          "current_weather": {
+            "temperature": -2.6,
+            "windspeed": 1.71,
+            "winddirection": 201.0,
+            "weathercode": 3,
+            "time": "2026-12-27T15:30"
+          },
+          "hourly": null,
+          "daily": null
+        }
+      }
+    ]
+  }
+]

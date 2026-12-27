@@ -1,0 +1,47 @@
+services:
+  weather:
+    build: .
+    command: ["python", "-m", "services.weather"]
+    environment:
+      PORT: "8101"
+      TRACE_URL: "http://gateway:8100"
+      MCP_URL: "${MCP_URL:-https://weather.chukai.io/mcp}"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8101/health',timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  agent:
+    build: .
+    command: ["python", "-m", "services.agent"]
+    environment:
+      PORT: "8102"
+      TRACE_URL: "http://gateway:8100"
+      WEATHER_URL: "http://weather:8101"
+      LLM_API_KEY: "${LLM_API_KEY:-}"
+      LLM_BASE_URL: "${LLM_BASE_URL:-https://api.openai.com/v1}"
+      LLM_MODEL: "${LLM_MODEL:-gpt-4o-mini}"
+    depends_on:
+      weather:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8102/health',timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  gateway:
+    build: .
+    command: ["python", "-m", "app.main"]
+    ports:
+      - "127.0.0.1:8100:8100"
+    environment:
+      PORT: "8100"
+      AGENT_URL: "http://agent:8102"
+    depends_on:
+      agent:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/health',timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
